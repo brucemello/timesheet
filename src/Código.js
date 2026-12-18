@@ -95,6 +95,7 @@ function carregarMapaUsuarios_(ss) {
   if (aba.getLastRow() <= 1) return mapa;
 
   const dados = aba.getRange(2, 1, aba.getLastRow() - 1, CABECALHO_DEPARA.length).getValues();
+  const ambiguas = {};
   dados.forEach(linha => {
     const idJira = String(linha[0] || '').trim().toLowerCase();
     const nomeReal = String(linha[1] || '').trim();
@@ -108,7 +109,13 @@ function carregarMapaUsuarios_(ss) {
       mapa[emailReal] = infoObj;
       mapa[emailReal.split('@')[0]] = infoObj;
     }
+    // Chaves de tolerância: número do usuário Jira (JIRAUSER114213 -> 114213) e nome normalizado.
+    // Pegam erros de digitação no ID (ex.: "IRAUSER114213"); usadas só se não houver ambiguidade.
+    const num = (idJira.match(/(\d{4,})$/) || [])[1];
+    if (num) { const k = '#num:' + num; if (mapa[k] && mapa[k] !== infoObj) ambiguas[k] = true; else mapa[k] = infoObj; }
+    if (nomeReal) { const k = '#nome:' + normalizarTextoAus_(nomeReal); if (mapa[k] && mapa[k] !== infoObj) ambiguas[k] = true; else mapa[k] = infoObj; }
   });
+  Object.keys(ambiguas).forEach(k => delete mapa[k]);
 
   return mapa;
 }

@@ -420,6 +420,7 @@
           </div>
         </div>
         <div class="banner">📬 <div>O e-mail vai para o colaborador <b>com cópia para <span id="cobLider">o líder</span></b> e lista só os dias úteis encerrados abaixo da meta. Férias, folgas, feriados e ausências da agenda já estão descontados. Use <b>Prévia</b> para ver o e-mail antes e <b>Teste</b> para receber só você.</div></div>
+        <div id="cobAlerta"></div>
         <div class="bulkbar" id="bulkCob"><span id="bulkCobTxt">0 selecionados</span><span class="spacer"></span>
           <button class="btn btn-ghost btn-sm" data-bulk="teste">🧪 Enviar teste para mim</button>
           <button class="btn btn-send btn-sm" data-bulk="enviar">📧 Cobrar selecionados</button>
@@ -920,6 +921,11 @@
       const pend = DADOS.devs.filter(d => d.totais.diasPendentes > 0).sort((a, b) => b.totais.horasFaltantes - a.totais.horasFaltantes);
       const emDia = DADOS.devs.filter(d => !d.totais.diasPendentes);
       $('cobSub').textContent = `${pend.length} colaborador(es) com pendência em ${fmtData(DADOS.periodo.de)} a ${fmtData(DADOS.periodo.ate)} (dias encerrados)`;
+      const fora = DADOS.devs.filter(d => d.foraDePara && d.totais.apontadas > 0);
+      const zerados = DADOS.devs.filter(d => !d.foraDePara && d.totais.apontadas === 0 && d.totais.esperadas > 0);
+      $('cobAlerta').innerHTML = fora.length ? `<div class="banner bad">⚠️ <div><b>Apontamentos sem dono no cadastro:</b> ${fora.map(d => `${esc(d.nome)} (${fmtH(d.totais.apontadas)}h)`).join(', ')}. Essas horas estão no Tempo, mas o ID Jira não bate com ninguém em Colaboradores, então <b>não são cobradas e não contam para ninguém</b>.` +
+        (zerados.length ? ` Quem está cadastrado sem nenhuma hora no período: <b>${zerados.map(d => esc(d.nome)).join(', ')}</b>. Confira o ID Jira dessas pessoas.` : '') +
+        ` <button class="btn btn-soft btn-sm" data-goto="colaboradores" style="margin-left:6px">Corrigir em Colaboradores</button></div></div>` : '';
       $('cobGrid').innerHTML = pend.length ? pend.map(d => {
         const ps = d.dias.map((x, i) => ({ x, dia: DADOS.dias[i] })).filter(o => o.x.s === 'PEND');
         const escolhidos = ps.filter(o => !diaOff(d.email, o.dia.iso));
@@ -940,7 +946,7 @@
             <button class="btn btn-line btn-sm" data-prev="${e}" ${nenhum ? 'disabled' : ''}>👁️ Prévia</button>
             <button class="btn btn-line btn-sm" data-teste="${e}" ${nenhum ? 'disabled' : ''}>🧪 Teste</button>
             <button class="btn btn-line btn-sm" data-dispensar="${e}" title="Não cobrar mais estes dias (vale também para as rotinas automáticas)">✋ Não cobrar</button>
-            <button class="btn btn-send btn-sm" data-cobrar="${e}" ${nenhum ? 'disabled title="Marque pelo menos um dia"' : ''}>📧 ${parcial ? `Cobrar ${escolhidos.length} dia(s)` : 'Cobrar agora'}</button>
+            ${d.foraDePara ? '<span class="chip c-warn" title="Cadastre em Colaboradores para poder cobrar">fora do cadastro</span>' : `<button class="btn btn-send btn-sm" data-cobrar="${e}" ${nenhum ? 'disabled title="Marque pelo menos um dia"' : ''}>📧 ${parcial ? `Cobrar ${escolhidos.length} dia(s)` : 'Cobrar agora'}</button>`}
           </div></div>`;
       }).join('') : '<div class="ok-box" style="grid-column:1/-1"><b>🎉</b>Nenhuma pendência no período. Todo mundo em dia!</div>';
       $('cobEmDia').innerHTML = emDia.length ? `<div class="card-sub" style="margin-bottom:8px;font-weight:700">✅ Em dia (${emDia.length})</div><div class="em-dia">${emDia.map(d => `<span class="chip c-ok">${esc(d.nome)}</span>`).join('')}</div>` : '';

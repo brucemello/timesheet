@@ -205,6 +205,24 @@ ctx.props.CONFIG_ADMINS = 'william.palves@totvs.com.br, bruce.mello@totvs.com.br
 assert.ok(R('obterAreaAdminPainel()').sucesso, 'lista de admins na propriedade');
 delete ctx.props.CONFIG_ADMINS; ctx.usuarioAtivo = 'bruce.mello@totvs.com.br';
 
+// 10) ID Jira com erro de digitação (ex.: "IRAUSER114213") ainda liga ao colaborador pelo número
+const dp = ts.getSheetByName('DePara_Usuarios');
+dp.dados.push(['IRAUSER114213', 'Giovani Godinho', 'giovani.silva@ext.totvs.com.br', '', 'SIM']);
+wls.push({ worker: 'JIRAUSER114213', started: '2026-10-08', timeSpentSeconds: 8 * 3600 });
+R('limparCacheApuracao_()');
+ap = R('obterDadosPainel({})').apuracao;
+const gio = ap.devs.find(d => d.email === 'giovani.silva@ext.totvs.com.br');
+assert.ok(gio && gio.dias[ap.dias.findIndex(d => d.iso === '2026-10-08')].h === 8, 'horas ligadas ao Giovani mesmo com ID errado');
+assert.ok(!ap.devs.some(d => /jirauser114213/.test(d.email)), 'não cria colaborador fantasma');
+// quem continua fora do cadastro não é cobrado nem pela rotina nem pelo painel
+const fantasma = ap.devs.find(d => d.email === 'fulano@totvs.com.br');
+assert.ok(fantasma.foraDePara && fantasma.cobrar === false);
+ctx.emails.length = 0;
+R('executarVerificacaoEAlertaSemanais(false)');
+assert.ok(!ctx.emails.some(m => m.to === 'fulano@totvs.com.br'), 'rotina não cobra fora do cadastro');
+r = R('enviarCobrancasPainel({ emails: ["fulano@totvs.com.br"] })');
+assert.ok(r.sucesso && r.enviados === 0 && /fora do cadastro/.test(r.mensagem), 'painel não cobra fora do cadastro');
+
 // Dados de exemplo para o teste visual do painel
 if (process.env.EXPORTAR_DADOS) require('fs').writeFileSync(process.env.EXPORTAR_DADOS, JSON.stringify({ painel: R('obterDadosPainel({})'), config: R('obterConfigPainel()'), cad: R('obterCadastroPainel("colaboradores")'), prev: R('previewCobrancaPainel({ email: "evandro.peixoto@totvs.com.br" })'), admin: R('obterAreaAdminPainel()') }));
 console.log('TODOS OS TESTES DO PAINEL PASSARAM');

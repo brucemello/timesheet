@@ -69,8 +69,11 @@ function resolverDevDoWorklog_(wl, mapaUsuarios) {
   const chaveEmail = String(info.email || '').trim().toLowerCase();
   const chaveNome = String(info.nome || '').trim().toLowerCase();
 
+  const numero = ((chaveUsername || chaveAccountId).match(/(\d{4,})$/) || [])[1];
   const dp = mapaUsuarios[chaveUsername] || mapaUsuarios[chaveAccountId] || mapaUsuarios[chaveEmail] ||
-             mapaUsuarios[chaveEmail.split('@')[0]] || mapaUsuarios[chaveNome];
+             mapaUsuarios[chaveEmail.split('@')[0]] || mapaUsuarios[chaveNome] ||
+             (numero && mapaUsuarios['#num:' + numero]) ||
+             (chaveNome && mapaUsuarios['#nome:' + normalizarTextoAus_(chaveNome)]);
 
   let nome = (dp && dp.nome) ? dp.nome : (info.nome || info.email);
   let email = (dp && dp.email) ? dp.email : info.email;
@@ -110,6 +113,7 @@ function apurarPeriodo_(opcoes) {
   // Devs: todos da DePara + quem apontou no período
   const devsInfo = {};
   Object.keys(mapaUsuarios).forEach(k => {
+    if (k.charAt(0) === '#') return;
     const i = mapaUsuarios[k];
     if (i.email && i.nome) devsInfo[i.email] = { nome: i.nome, cobrar: i.cobrar !== false, idJira: i.idJira || '' };
   });
@@ -122,7 +126,7 @@ function apurarPeriodo_(opcoes) {
     if (!dataWl || !dev.email) return;
     const k = dev.email + '|' + dataWl;
     horasPorDevDia[k] = (horasPorDevDia[k] || 0) + (wl.timeSpentSeconds || 0) / 3600;
-    if (!devsInfo[dev.email]) devsInfo[dev.email] = { nome: dev.nome, cobrar: true, foraDePara: true };
+    if (!devsInfo[dev.email]) devsInfo[dev.email] = { nome: dev.nome, cobrar: false, foraDePara: true };
   });
 
   // Dias de semana do período (feriados marcados)
@@ -212,7 +216,7 @@ function pendenciasDaApuracao_(apur, filtroEmails, diasPorEmail) {
   return apur.devs
     .filter(d => !filtro || filtro.indexOf(d.email) >= 0)
     .map(d => ({
-      nome: d.nome, email: d.email, cobrar: d.cobrar,
+      nome: d.nome, email: d.email, cobrar: d.cobrar, foraDePara: d.foraDePara,
       horasFaltantes: d.totais.horasFaltantes,
       pendencias: d.dias.map((x, i) => ({ x: x, dia: apur.dias[i] }))
         .filter(o => o.x.s === 'PEND' && (!dias[d.email] || dias[d.email].indexOf(o.dia.iso) >= 0))

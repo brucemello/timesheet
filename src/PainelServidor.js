@@ -151,7 +151,9 @@ function enviarCobrancasPainel(params) {
     const cfg = obterConfiguracoesAtuais();
     if (!cfg.emailLider) throw new Error('Configure o e-mail do líder antes de enviar.');
     const apur = apurarPeriodo_({ mesDe: params.mesDe, mesAte: params.mesAte, usarCache: true });
-    const devs = pendenciasDaApuracao_(apur, emails, params.dias || null);
+    const todos = pendenciasDaApuracao_(apur, emails, params.dias || null);
+    const foraCadastro = todos.filter(d => d.foraDePara).map(d => d.nome);
+    const devs = todos.filter(d => !d.foraDePara);
     const semPendencia = emails.filter(e => !devs.some(d => d.email === String(e).toLowerCase()));
 
     const enviados = [], falhas = [];
@@ -164,6 +166,7 @@ function enviarCobrancasPainel(params) {
       ? (params.teste ? `Teste enviado para ${cfg.emailLider} (ref.: ${enviados.join(', ')}).` : `Cobrança enviada para ${enviados.join(', ')} com cópia para ${cfg.emailLider}.`)
       : 'Nenhum e-mail enviado.';
     if (semPendencia.length) msg += ` Sem pendência no período: ${semPendencia.length}.`;
+    if (foraCadastro.length) msg += ` Não enviado (fora do cadastro, e-mail desconhecido): ${foraCadastro.join(', ')}.`;
     if (falhas.length) msg += ` Falhas: ${falhas.join(' | ')}`;
     return { mensagem: msg, enviados: enviados.length, falhas: falhas, log: lerLogCobrancas_(60) };
   });
